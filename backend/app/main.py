@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
-from app.routers import analytics, drafts, emails, followups, gmail_auth, n8n_webhooks, settings
+from app.routers import analytics, connectors, drafts, emails, followups, gmail_auth, n8n_webhooks, settings
 from app.seed import seed_defaults, seed_demo_emails
 
 
@@ -54,6 +54,7 @@ def create_app() -> FastAPI:
     app.include_router(analytics.router)
     app.include_router(settings.router)
     app.include_router(gmail_auth.router)
+    app.include_router(connectors.router)
     app.include_router(n8n_webhooks.router)
 
     @app.get("/health", tags=["Health"])

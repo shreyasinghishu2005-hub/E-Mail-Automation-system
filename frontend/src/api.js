@@ -98,4 +98,14 @@ export const api = {
   getGmailStatus: () => request("/gmail/status"),
   getGmailAuthUrl: () => request("/gmail/auth-url"),
   disconnectGmail: () => request("/gmail/disconnect", { method: "POST" }),
+
+  getConnectorStatus: () => request("/connectors/status"),
+  testImapConnector: (payload) =>
+    request("/connectors/imap/test", { method: "POST", body: JSON.stringify(payload) }),
+  connectImapConnector: (payload) =>
+    request("/connectors/imap/connect", { method: "POST", body: JSON.stringify(payload) }),
+  disconnectImapConnector: () => request("/connectors/imap/disconnect", { method: "POST" }),
+  saveGmailOAuthConfig: (payload) =>
+    request("/connectors/gmail-oauth/config", { method: "POST", body: JSON.stringify(payload) }),
+  syncConnectedMail: () => request("/connectors/sync", { method: "POST" }),
 };

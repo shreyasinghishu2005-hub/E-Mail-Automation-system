@@ -6,6 +6,7 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
+  Plug,
   Plus,
   Settings,
   ShieldCheck,
@@ -20,16 +21,11 @@ export function Sidebar({
   onOpenSimulate,
 }) {
   const navItems = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "approvals", label: "Approval Queue", icon: CheckSquare, badge: pendingCount },
     { id: "inbox", label: "All Mail", icon: Inbox },
-    {
-      id: "followups",
-      label: "Follow-ups",
-      icon: Clock,
-      badge: dueFollowupsCount,
-      warn: dueFollowupsCount > 0,
-    },
+    { id: "followups", label: "Follow-ups", icon: Clock, badge: dueFollowupsCount, warn: dueFollowupsCount > 0 },
+    { id: "connector", label: "Mail Connector", icon: Plug },
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "logs", label: "Activity Log", icon: Activity },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -73,26 +69,27 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar-footer">
+        <button className="connector-pill-btn" onClick={() => onSelectTab("connector")}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <span className={`status-dot ${overview?.gmail_connected ? "on" : "off"}`} />
+            <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <strong style={{ color: "var(--text-strong)", display: "block" }}>
+                {overview?.gmail_connected ? "Mailbox Connected" : "Connect Your Mail"}
+              </strong>
+              <span className="muted" style={{ fontSize: 11 }}>
+                {overview?.gmail_connected ? overview.gmail_account : "Gmail / IMAP / OAuth2"}
+              </span>
+            </div>
+          </div>
+        </button>
+
         <div className="policy-box">
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
             <ShieldCheck size={14} />
             <strong>Manual Review Active</strong>
           </div>
-          Drafts wait for your approval before sending.
+          Engine: <strong>{(overview?.active_ai_provider || "gemini").toUpperCase()}</strong> • No auto-send
         </div>
-        {overview && (
-          <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "0 4px" }}>
-            <div>
-              Draft Engine: <strong>{overview.active_ai_provider.toUpperCase()}</strong>
-            </div>
-            <div>
-              Account:{" "}
-              <strong>
-                {overview.gmail_connected ? overview.gmail_account || "Connected" : "Local Simulation"}
-              </strong>
-            </div>
-          </div>
-        )}
       </div>
     </aside>
   );

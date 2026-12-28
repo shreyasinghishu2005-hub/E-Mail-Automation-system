@@ -49,6 +49,9 @@ def get_analytics_overview(db: Session) -> AnalyticsOverview:
 
     runtime_cfg = get_runtime_settings(db)
     gmail_cred = db.get(OAuthCredential, "gmail")
+    imap_cred = db.get(OAuthCredential, "imap_smtp")
+    active_cred = gmail_cred or imap_cred
+    connector_type = "gmail_oauth" if gmail_cred else ("imap_smtp" if imap_cred else None)
 
     return AnalyticsOverview(
         total_emails=len(emails),
@@ -65,8 +68,9 @@ def get_analytics_overview(db: Session) -> AnalyticsOverview:
         by_status=by_status,
         automation_level=runtime_cfg["automation_level"],
         active_ai_provider=runtime_cfg["default_ai_provider"],
-        gmail_connected=gmail_cred is not None,
-        gmail_account=gmail_cred.account_email if gmail_cred else None,
+        gmail_connected=active_cred is not None,
+        gmail_account=active_cred.account_email if active_cred else None,
+        connector_type=connector_type,
     )
 
 

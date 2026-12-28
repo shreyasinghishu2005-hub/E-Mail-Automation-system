@@ -7,7 +7,11 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models import OAuthCredential
-from app.modules.email_reader import create_gmail_auth_url, exchange_gmail_code
+from app.modules.email_reader import (
+    create_gmail_auth_url,
+    exchange_gmail_code,
+    get_gmail_oauth_credentials,
+)
 from app.modules.pipeline import record_log
 
 
@@ -18,19 +22,20 @@ router = APIRouter(prefix="/api/gmail", tags=["Gmail OAuth2"])
 def gmail_status(db: Session = Depends(get_db)):
     settings = get_settings()
     cred = db.get(OAuthCredential, "gmail")
+    client_id, client_secret = get_gmail_oauth_credentials(db)
     return {
         "connected": cred is not None,
         "account_email": cred.account_email if cred else None,
-        "oauth_configured": settings.gmail_oauth_configured,
+        "oauth_configured": bool(client_id and client_secret),
         "simulation_mode": settings.gmail_simulation_mode,
         "redirect_uri": settings.gmail_redirect_uri,
     }
 
 
 @router.get("/auth-url")
-def get_gmail_auth_url():
+def get_gmail_auth_url(db: Session = Depends(get_db)):
     try:
-        url = create_gmail_auth_url()
+        url = create_gmail_auth_url(db=db)
     except RuntimeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"auth_url": url}

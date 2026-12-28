@@ -218,3 +218,19 @@ class AnalyticsOverview(BaseModel):
     active_ai_provider: str
     gmail_connected: bool
     gmail_account: str | None
+    connector_type: str | None = None
+
+
+class ImapConnectorRequest(BaseModel):
+    preset: Literal["gmail_imap", "outlook_imap", "yahoo_imap", "custom_imap"] = "gmail_imap"
+    email: str
+    password: str
+    imap_host: str | None = None
+    imap_port: int = 993
+    smtp_host: str | None = None
+    smtp_port: int = 587
+
+
+class GmailOAuthConfigRequest(BaseModel):
+    client_id: str
+    client_secret: str

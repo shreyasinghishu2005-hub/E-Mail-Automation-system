@@ -1,22 +1,24 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Plug, RefreshCw } from "lucide-react";
 import { api } from "./api";
 import { ApprovalQueueView } from "./components/ApprovalQueueView";
 import { DashboardView } from "./components/DashboardView";
 import { FollowupsView } from "./components/FollowupsView";
 import { InboxView } from "./components/InboxView";
 import { LogsView } from "./components/LogsView";
+import { MailConnectorView } from "./components/MailConnectorView";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
 import { SimulateEmailModal } from "./components/SimulateEmailModal";
 
 const TAB_TITLES = {
-  overview: ["Mailbox Overview", "Summary of Personal, Hacker's Unity, and Business & Sponsorship mail"],
   approvals: ["Approval Queue", "Review, edit, and approve reply drafts before sending"],
   inbox: ["All Mail", "Browse categorized messages and manage triage"],
   followups: ["Follow-ups", "Scheduled follow-up reminders and draft nudges"],
+  connector: ["Mail Connector", "Connect Gmail, Outlook, or custom IMAP/SMTP to sync & reply to real mail"],
+  overview: ["Mailbox Overview", "Summary of Personal, Hacker's Unity, and Business & Sponsorship mail"],
   logs: ["Activity Log", "Audit trail of email processing and approvals"],
-  settings: ["Settings", "Configure Gemini/OpenAI, category tones, rules, and Gmail OAuth"],
+  settings: ["Settings", "Configure Gemini/OpenAI, category tones, and routing rules"],
 };
 
 export default function App() {
@@ -46,9 +48,11 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("gmail_connected") === "true") {
       showToast("Gmail connected successfully.");
+      setActiveTab("connector");
       window.history.replaceState({}, "", window.location.pathname);
     } else if (params.get("gmail_error")) {
       showToast(`Gmail OAuth error: ${params.get("gmail_error")}`, true);
+      setActiveTab("connector");
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, [refreshOverview, showToast]);
@@ -74,12 +78,12 @@ export default function App() {
             <p>{subtitle}</p>
           </div>
           <div className="topbar-actions">
-            {overview?.gmail_connected && (
+            {overview?.gmail_connected ? (
               <button
-                className="btn btn-sm"
+                className="btn btn-primary btn-sm"
                 onClick={async () => {
                   try {
-                    const res = await api.syncGmail();
+                    const res = await api.syncConnectedMail();
                     showToast(`Synced ${res.new_emails} new message(s).`);
                     refreshOverview();
                   } catch (err) {
@@ -87,7 +91,11 @@ export default function App() {
                   }
                 }}
               >
-                <RefreshCw size={14} /> Sync Gmail
+                <RefreshCw size={14} /> Sync Mail
+              </button>
+            ) : (
+              <button className="btn btn-sm" onClick={() => setActiveTab("connector")}>
+                <Plug size={14} /> Connect Mail
               </button>
             )}
             <button className="btn btn-sm" onClick={refreshOverview}>
@@ -126,6 +134,13 @@ export default function App() {
             <FollowupsView
               activeProvider={activeProvider}
               onActionDone={refreshOverview}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === "connector" && (
+            <MailConnectorView
+              onConnectedChange={refreshOverview}
               showToast={showToast}
             />
           )}

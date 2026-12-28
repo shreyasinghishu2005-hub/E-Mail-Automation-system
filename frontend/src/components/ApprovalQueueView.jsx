@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { BookmarkCheck, RefreshCw, RotateCw, Send, Trash2 } from "lucide-react";
 import { api } from "../api";
-import { formatCategory, formatRelativeTime, getInitials } from "../utils";
+import { formatCategory, formatRelativeTime, getAvatarStyle, getInitials } from "../utils";
 
 export function ApprovalQueueView({ activeProvider, onActionDone, showToast }) {
   const [items, setItems] = useState([]);
@@ -197,7 +197,7 @@ export function ApprovalQueueView({ activeProvider, onActionDone, showToast }) {
               >
                 <div className="queue-item-top">
                   <div className="queue-item-sender">
-                    <span className="avatar avatar-sm">
+                    <span className="avatar avatar-sm" style={getAvatarStyle(item.email.sender_email)}>
                       {getInitials(item.email.sender_name, item.email.sender_email)}
                     </span>
                     <span>{item.email.sender_name || item.email.sender_email}</span>
@@ -208,7 +208,7 @@ export function ApprovalQueueView({ activeProvider, onActionDone, showToast }) {
                 </div>
                 <div className="queue-item-subject">{item.email.subject}</div>
                 <div className="queue-item-meta">
-                  <span className="badge">{formatCategory(item.email.category)}</span>
+                  <span className={`badge cat-${item.email.category}`}>{formatCategory(item.email.category)}</span>
                   <span className={`badge prio-${item.email.priority}`}>
                     {item.email.priority.toUpperCase()}
                   </span>
@@ -221,7 +221,9 @@ export function ApprovalQueueView({ activeProvider, onActionDone, showToast }) {
             <div className="mail-thread-card">
               <div className="mail-thread-header">
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-                  <span className="badge">{formatCategory(selected.email.category)}</span>
+                  <span className={`badge cat-${selected.email.category}`}>
+                    {formatCategory(selected.email.category)}
+                  </span>
                   <span className={`badge prio-${selected.email.priority}`}>
                     {selected.email.priority.toUpperCase()} ({selected.email.priority_score})
                   </span>
@@ -236,7 +238,7 @@ export function ApprovalQueueView({ activeProvider, onActionDone, showToast }) {
 
                 <div className="mail-sender-row">
                   <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                    <span className="avatar">
+                    <span className="avatar" style={getAvatarStyle(selected.email.sender_email)}>
                       {getInitials(selected.email.sender_name, selected.email.sender_email)}
                     </span>
                     <div>

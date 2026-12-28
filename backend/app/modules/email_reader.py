@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import base64
+import email
+import email.header
 import email.utils
+import imaplib
+import re
+import smtplib
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
@@ -9,7 +14,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import OAuthCredential
+from app.models import AutomationSetting, OAuthCredential
 from app.schemas import EmailIngestRequest, SimulateEmailRequest
 
 
@@ -18,6 +23,30 @@ GMAIL_SCOPES = [
     "https://www.googleapis.com/auth/gmail.compose",
     "https://www.googleapis.com/auth/gmail.send",
 ]
+
+IMAP_PRESETS: dict[str, dict[str, Any]] = {
+    "gmail_imap": {
+        "label": "Gmail (App Password)",
+        "imap_host": "imap.gmail.com",
+        "imap_port": 993,
+        "smtp_host": "smtp.gmail.com",
+        "smtp_port": 587,
+    },
+    "outlook_imap": {
+        "label": "Outlook / Microsoft 365",
+        "imap_host": "outlook.office365.com",
+        "imap_port": 993,
+        "smtp_host": "smtp.office365.com",
+        "smtp_port": 587,
+    },
+    "yahoo_imap": {
+        "label": "Yahoo Mail",
+        "imap_host": "imap.mail.yahoo.com",
+        "imap_port": 993,
+        "smtp_host": "smtp.mail.yahoo.com",
+        "smtp_port": 587,
+    },
+}
 
 
 SIMULATION_PRESETS: dict[str, dict[str, str]] = {
@@ -98,14 +127,30 @@ def build_simulation_payload(req: SimulateEmailRequest) -> EmailIngestRequest:
     )
 
 
-def get_gmail_client_config() -> dict[str, Any]:
+def get_gmail_oauth_credentials(db: Session | None = None) -> tuple[str, str]:
     settings = get_settings()
-    if not settings.gmail_oauth_configured:
-        raise RuntimeError("GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET must be set in .env to connect Gmail.")
+    client_id = settings.gmail_client_id
+    client_secret = settings.gmail_client_secret
+    if db is not None:
+        row = db.get(AutomationSetting, "gmail_oauth_client")
+        if row and isinstance(row.value, dict):
+            client_id = row.value.get("client_id") or client_id
+            client_secret = row.value.get("client_secret") or client_secret
+    return client_id, client_secret
+
+
+def get_gmail_client_config(db: Session | None = None) -> dict[str, Any]:
+    settings = get_settings()
+    client_id, client_secret = get_gmail_oauth_credentials(db)
+    if not (client_id and client_secret):
+        raise RuntimeError(
+            "Gmail OAuth Client ID and Secret are not configured yet. "
+            "Add them in the Mail Connector tab or in .env."
+        )
     return {
         "web": {
-            "client_id": settings.gmail_client_id,
-            "client_secret": settings.gmail_client_secret,
+            "client_id": client_id,
+            "client_secret": client_secret,
             "auth_uri": "https://accounts.google.com/o/oauth2/auth",
             "token_uri": "https://oauth2.googleapis.com/token",
             "redirect_uris": [settings.gmail_redirect_uri],
@@ -113,12 +158,12 @@ def get_gmail_client_config() -> dict[str, Any]:
     }
 
 
-def create_gmail_auth_url(state: str = "mail-automation-oauth") -> str:
+def create_gmail_auth_url(db: Session | None = None, state: str = "mail-automation-oauth") -> str:
     from google_auth_oauthlib.flow import Flow
 
     settings = get_settings()
     flow = Flow.from_client_config(
-        get_gmail_client_config(),
+        get_gmail_client_config(db),
         scopes=GMAIL_SCOPES,
         redirect_uri=settings.gmail_redirect_uri,
     )
@@ -137,7 +182,7 @@ def exchange_gmail_code(db: Session, code: str) -> str | None:
 
     settings = get_settings()
     flow = Flow.from_client_config(
-        get_gmail_client_config(),
+        get_gmail_client_config(db),
         scopes=GMAIL_SCOPES,
         redirect_uri=settings.gmail_redirect_uri,
     )
@@ -222,8 +267,6 @@ def _extract_bodies(payload: dict[str, Any]) -> tuple[str, str | None]:
     body_text = "\n".join(plain_parts).strip()
     body_html = "\n".join(html_parts).strip() or None
     if not body_text and body_html:
-        import re
-
         body_text = re.sub(r"<[^>]+>", " ", body_html)
         body_text = re.sub(r"\s+", " ", body_text).strip()
     return body_text, body_html
@@ -238,7 +281,7 @@ def fetch_recent_gmail_messages(
     """Fetch recent messages from connected Gmail inbox as normalized ingest requests."""
     service, account_email = get_gmail_service(db)
     if service is None:
-        raise RuntimeError("Gmail account is not connected yet.")
+        raise RuntimeError("Gmail OAuth account is not connected yet.")
 
     listed = (
         service.users()
@@ -288,3 +331,249 @@ def fetch_recent_gmail_messages(
         )
 
     return results
+
+
+def resolve_imap_smtp_settings(
+    *,
+    preset: str,
+    imap_host: str | None = None,
+    imap_port: int = 993,
+    smtp_host: str | None = None,
+    smtp_port: int = 587,
+) -> dict[str, Any]:
+    preset_cfg = IMAP_PRESETS.get(preset, {})
+    resolved_imap_host = (imap_host or preset_cfg.get("imap_host") or "").strip()
+    resolved_smtp_host = (smtp_host or preset_cfg.get("smtp_host") or "").strip()
+    if not resolved_imap_host or not resolved_smtp_host:
+        raise ValueError("IMAP host and SMTP host are required for custom connectors.")
+    return {
+        "preset": preset,
+        "imap_host": resolved_imap_host,
+        "imap_port": int(imap_port or preset_cfg.get("imap_port", 993)),
+        "smtp_host": resolved_smtp_host,
+        "smtp_port": int(smtp_port or preset_cfg.get("smtp_port", 587)),
+    }
+
+
+def test_imap_smtp_connection(
+    *,
+    email_address: str,
+    password: str,
+    preset: str = "gmail_imap",
+    imap_host: str | None = None,
+    imap_port: int = 993,
+    smtp_host: str | None = None,
+    smtp_port: int = 587,
+) -> dict[str, Any]:
+    """Verify both IMAP inbox login and SMTP outbound login."""
+    cfg = resolve_imap_smtp_settings(
+        preset=preset,
+        imap_host=imap_host,
+        imap_port=imap_port,
+        smtp_host=smtp_host,
+        smtp_port=smtp_port,
+    )
+
+    inbox_count = 0
+    try:
+        with imaplib.IMAP4_SSL(cfg["imap_host"], cfg["imap_port"], timeout=12) as imap:
+            imap.login(email_address, password)
+            status, data = imap.select("INBOX", readonly=True)
+            if status == "OK" and data and data[0]:
+                inbox_count = int(data[0].decode("utf-8", errors="ignore") or 0)
+    except Exception as exc:
+        raise RuntimeError(f"IMAP login failed ({cfg['imap_host']}:{cfg['imap_port']}): {exc}") from exc
+
+    try:
+        if cfg["smtp_port"] == 465:
+            with smtplib.SMTP_SSL(cfg["smtp_host"], cfg["smtp_port"], timeout=12) as smtp:
+                smtp.login(email_address, password)
+        else:
+            with smtplib.SMTP(cfg["smtp_host"], cfg["smtp_port"], timeout=12) as smtp:
+                smtp.ehlo()
+                smtp.starttls()
+                smtp.ehlo()
+                smtp.login(email_address, password)
+    except Exception as exc:
+        raise RuntimeError(f"SMTP login failed ({cfg['smtp_host']}:{cfg['smtp_port']}): {exc}") from exc
+
+    return {"ok": True, "inbox_messages": inbox_count, **cfg}
+
+
+def save_imap_smtp_connector(
+    db: Session,
+    *,
+    email_address: str,
+    password: str,
+    preset: str = "gmail_imap",
+    imap_host: str | None = None,
+    imap_port: int = 993,
+    smtp_host: str | None = None,
+    smtp_port: int = 587,
+) -> dict[str, Any]:
+    cfg = resolve_imap_smtp_settings(
+        preset=preset,
+        imap_host=imap_host,
+        imap_port=imap_port,
+        smtp_host=smtp_host,
+        smtp_port=smtp_port,
+    )
+    token_data = {
+        "email": email_address.strip(),
+        "password": password,
+        **cfg,
+    }
+    existing = db.get(OAuthCredential, "imap_smtp")
+    if existing:
+        existing.account_email = email_address.strip()
+        existing.token_json = token_data
+    else:
+        db.add(OAuthCredential(provider="imap_smtp", account_email=email_address.strip(), token_json=token_data))
+    db.commit()
+    return {
+        "email": email_address.strip(),
+        **cfg,
+    }
+
+
+def get_imap_smtp_config(db: Session) -> dict[str, Any] | None:
+    row = db.get(OAuthCredential, "imap_smtp")
+    if not row or not isinstance(row.token_json, dict):
+        return None
+    return dict(row.token_json)
+
+
+def _decode_mime_header(raw_value: str | None) -> str:
+    if not raw_value:
+        return ""
+    parts = email.header.decode_header(raw_value)
+    decoded: list[str] = []
+    for chunk, charset in parts:
+        if isinstance(chunk, bytes):
+            decoded.append(chunk.decode(charset or "utf-8", errors="replace"))
+        else:
+            decoded.append(chunk)
+    return "".join(decoded).strip()
+
+
+def _extract_stdlib_message_bodies(msg: email.message.Message) -> tuple[str, str | None]:
+    plain_parts: list[str] = []
+    html_parts: list[str] = []
+
+    if msg.is_multipart():
+        for part in msg.walk():
+            disposition = str(part.get("Content-Disposition") or "").lower()
+            if "attachment" in disposition:
+                continue
+            ctype = part.get_content_type()
+            payload = part.get_payload(decode=True)
+            if not payload:
+                continue
+            charset = part.get_content_charset() or "utf-8"
+            text = payload.decode(charset, errors="replace")
+            if ctype == "text/plain":
+                plain_parts.append(text)
+            elif ctype == "text/html":
+                html_parts.append(text)
+    else:
+        payload = msg.get_payload(decode=True)
+        if payload:
+            charset = msg.get_content_charset() or "utf-8"
+            text = payload.decode(charset, errors="replace")
+            if msg.get_content_type() == "text/html":
+                html_parts.append(text)
+            else:
+                plain_parts.append(text)
+
+    body_text = "\n".join(plain_parts).strip()
+    body_html = "\n".join(html_parts).strip() or None
+    if not body_text and body_html:
+        body_text = re.sub(r"<[^>]+>", " ", body_html)
+        body_text = re.sub(r"\s+", " ", body_text).strip()
+    return body_text, body_html
+
+
+def fetch_recent_imap_messages(
+    db: Session,
+    *,
+    max_results: int = 10,
+    folder: str = "INBOX",
+) -> list[EmailIngestRequest]:
+    """Fetch recent messages from connected IMAP inbox as normalized ingest requests."""
+    cfg = get_imap_smtp_config(db)
+    if not cfg:
+        raise RuntimeError("IMAP/SMTP mail connector is not configured yet.")
+
+    results: list[EmailIngestRequest] = []
+    with imaplib.IMAP4_SSL(cfg["imap_host"], int(cfg["imap_port"]), timeout=15) as imap:
+        imap.login(cfg["email"], cfg["password"])
+        status, _ = imap.select(folder, readonly=True)
+        if status != "OK":
+            raise RuntimeError(f"Could not select IMAP folder '{folder}'.")
+
+        search_status, msg_nums = imap.search(None, "ALL")
+        if search_status != "OK" or not msg_nums or not msg_nums[0]:
+            return []
+
+        ids = msg_nums[0].split()
+        recent_ids = list(reversed(ids[-max_results:]))
+
+        for num in recent_ids:
+            fetch_status, fetched = imap.fetch(num, "(RFC822)")
+            if fetch_status != "OK" or not fetched:
+                continue
+            raw_bytes = None
+            for part in fetched:
+                if isinstance(part, tuple) and len(part) >= 2:
+                    raw_bytes = part[1]
+                    break
+            if not raw_bytes:
+                continue
+
+            msg = email.message_from_bytes(raw_bytes)
+            raw_from = _decode_mime_header(msg.get("From"))
+            sender_name, sender_email = email.utils.parseaddr(raw_from)
+            sender_email = sender_email or raw_from or "unknown@example.com"
+            subject = _decode_mime_header(msg.get("Subject")) or "(No Subject)"
+            message_id = (msg.get("Message-ID") or "").strip() or f"imap-{num.decode('ascii', errors='ignore')}"
+            in_reply_to = (msg.get("In-Reply-To") or "").strip() or None
+
+            received_at = datetime.now(timezone.utc)
+            raw_date = msg.get("Date")
+            if raw_date:
+                try:
+                    parsed_dt = email.utils.parsedate_to_datetime(raw_date)
+                    if parsed_dt.tzinfo is None:
+                        parsed_dt = parsed_dt.replace(tzinfo=timezone.utc)
+                    received_at = parsed_dt
+                except Exception:
+                    pass
+
+            body_text, body_html = _extract_stdlib_message_bodies(msg)
+            results.append(
+                EmailIngestRequest(
+                    external_id=message_id,
+                    thread_id=in_reply_to or message_id,
+                    provider=cfg.get("preset", "imap_smtp"),
+                    sender_name=sender_name or None,
+                    sender_email=sender_email,
+                    recipient_email=_decode_mime_header(msg.get("To")) or cfg["email"],
+                    subject=subject,
+                    snippet=(body_text or subject)[:160],
+                    body_text=body_text or "(Empty body)",
+                    body_html=body_html,
+                    received_at=received_at,
+                    source="imap_sync",
+                )
+            )
+
+    return results
+
+
+def fetch_recent_connected_messages(db: Session, *, max_results: int = 10) -> tuple[str, list[EmailIngestRequest]]:
+    """Sync messages from whichever real mail connector is active (Gmail OAuth or IMAP/SMTP)."""
+    if db.get(OAuthCredential, "gmail") is not None:
+        return "gmail_oauth", fetch_recent_gmail_messages(db, max_results=max_results)
+    if db.get(OAuthCredential, "imap_smtp") is not None:
+        return "imap_smtp", fetch_recent_imap_messages(db, max_results=max_results)
+    raise RuntimeError("No mail account connected yet. Open Mail Connector to connect Gmail or IMAP/SMTP.")

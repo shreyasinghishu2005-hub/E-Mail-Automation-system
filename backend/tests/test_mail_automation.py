@@ -278,3 +278,128 @@ def test_followup_lifecycle_and_analytics(client: TestClient, test_db_session):
 
     logs = client.get("/api/analytics/logs").json()
     assert len(logs) >= 3
+
+
+def test_mail_connectors_imap_smtp_and_oauth_config(client: TestClient, monkeypatch):
+    import imaplib
+    import smtplib
+
+    sent_messages = []
+
+    raw_sample_email = (
+        b"From: Sponsor Contact <sponsor@example.org>\r\n"
+        b"To: owner@gmail.com\r\n"
+        b"Subject: Sponsorship Deck Inquiry\r\n"
+        b"Message-ID: <imap-test-001@example.org>\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n"
+        b"\r\n"
+        b"Hi, please share your sponsorship deck and pricing tiers.\r\n"
+    )
+
+    class FakeIMAP:
+        def __init__(self, host, port, timeout=12):
+            self.host = host
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def login(self, user, password):
+            return ("OK", [b"Logged in"])
+
+        def select(self, mailbox="INBOX", readonly=True):
+            return ("OK", [b"1"])
+
+        def search(self, charset, *criteria):
+            return ("OK", [b"1"])
+
+        def fetch(self, num, parts):
+            return ("OK", [(b"1 (RFC822 {200})", raw_sample_email)])
+
+        def append(self, folder, flags, date_time, message):
+            return ("OK", [b"Appended"])
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=12):
+            self.host = host
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            return (250, b"OK")
+
+        def starttls(self):
+            return (220, b"Ready")
+
+        def login(self, user, password):
+            return (235, b"Auth ok")
+
+        def send_message(self, msg):
+            sent_messages.append(msg)
+            return {}
+
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", FakeIMAP)
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+
+    # 1. Configure Gmail OAuth client via UI endpoint
+    oauth_cfg = client.post(
+        "/api/connectors/gmail-oauth/config",
+        json={"client_id": "123456-test.apps.googleusercontent.com", "client_secret": "test-secret-xyz"},
+    )
+    assert oauth_cfg.status_code == 200
+    assert oauth_cfg.json()["configured"] is True
+
+    gmail_st = client.get("/api/gmail/status").json()
+    assert gmail_st["oauth_configured"] is True
+
+    # 2. Connect IMAP/SMTP connector
+    conn_res = client.post(
+        "/api/connectors/imap/connect",
+        json={
+            "preset": "gmail_imap",
+            "email": "owner@gmail.com",
+            "password": "abcd efgh ijkl mnop",
+        },
+    )
+    assert conn_res.status_code == 200
+    assert conn_res.json()["connected"] is True
+    assert conn_res.json()["inbox_messages"] == 1
+
+    st = client.get("/api/connectors/status").json()
+    assert st["connected"] is True
+    assert st["active_type"] == "imap_smtp"
+    assert st["account_email"] == "owner@gmail.com"
+    assert "password" not in str(st)
+
+    # 3. Sync inbox via IMAP
+    sync_res = client.post("/api/connectors/sync")
+    assert sync_res.status_code == 200
+    assert sync_res.json()["connector_type"] == "imap_smtp"
+    assert sync_res.json()["new_emails"] == 1
+    ingested_id = sync_res.json()["ingested_email_ids"][0]
+
+    # Second sync deduplicates
+    sync_dup = client.post("/api/connectors/sync")
+    assert sync_dup.status_code == 200
+    assert sync_dup.json()["skipped_duplicates"] == 1
+
+    # 4. Approve and send via SMTP
+    email_detail = client.get(f"/api/emails/{ingested_id}").json()
+    draft_id = email_detail["drafts"][0]["id"]
+    send_res = client.post(f"/api/drafts/{draft_id}/approve-send", json={"reviewed_by": "Owner"})
+    assert send_res.status_code == 200
+    assert send_res.json()["execution_mode"] == "smtp"
+    assert len(sent_messages) == 1
+    assert sent_messages[0]["To"] == "sponsor@example.org"
+    assert sent_messages[0]["In-Reply-To"] == "<imap-test-001@example.org>"
+
+    # 5. Disconnect IMAP connector
+    disc = client.post("/api/connectors/imap/disconnect")
+    assert disc.status_code == 200
+    assert client.get("/api/connectors/status").json()["connected"] is False

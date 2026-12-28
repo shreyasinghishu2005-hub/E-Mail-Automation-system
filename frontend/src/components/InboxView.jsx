@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FileEdit, RefreshCw, Search } from "lucide-react";
 import { api } from "../api";
-import { formatCategory, formatRelativeTime, getInitials } from "../utils";
+import { formatCategory, formatRelativeTime, getAvatarStyle, getInitials } from "../utils";
 
 export function InboxView({ activeProvider, onActionDone, showToast, onOpenApprovals }) {
   const [emails, setEmails] = useState([]);
@@ -130,7 +130,7 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
                   >
                     <td>
                       <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                        <span className="avatar avatar-sm">
+                        <span className="avatar avatar-sm" style={getAvatarStyle(em.sender_email)}>
                           {getInitials(em.sender_name, em.sender_email)}
                         </span>
                         <div>
@@ -150,7 +150,7 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
                       </div>
                     </td>
                     <td>
-                      <span className="badge">{formatCategory(em.category)}</span>
+                      <span className={`badge cat-${em.category}`}>{formatCategory(em.category)}</span>
                     </td>
                     <td>
                       <span className={`badge prio-${em.priority}`}>{em.priority.toUpperCase()}</span>

@@ -9,11 +9,11 @@ export function DashboardView({ overview, logs, onNavigate }) {
 
   const total = overview.total_emails || 1;
   const categories = [
-    { key: "business_sponsorship", shade: "#1f2937" },
-    { key: "hackers_unity", shade: "#4b5563" },
-    { key: "personal", shade: "#6b7280" },
-    { key: "newsletter_noise", shade: "#9ca3af" },
-    { key: "other", shade: "#d1d5db" },
+    { key: "business_sponsorship", shade: "#a16207" },
+    { key: "hackers_unity", shade: "#4338ca" },
+    { key: "personal", shade: "#15803d" },
+    { key: "newsletter_noise", shade: "#94a3b8" },
+    { key: "other", shade: "#cbd5e1" },
   ];
 
   const priorities = [

@@ -6,7 +6,7 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
-  PlusCircle,
+  Plus,
   Settings,
   ShieldCheck,
 } from "lucide-react";
@@ -22,7 +22,7 @@ export function Sidebar({
   const navItems = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "approvals", label: "Approval Queue", icon: CheckSquare, badge: pendingCount },
-    { id: "inbox", label: "Inbox & Triage", icon: Inbox },
+    { id: "inbox", label: "All Mail", icon: Inbox },
     {
       id: "followups",
       label: "Follow-ups",
@@ -30,25 +30,25 @@ export function Sidebar({
       badge: dueFollowupsCount,
       warn: dueFollowupsCount > 0,
     },
-    { id: "logs", label: "Audit Logs", icon: Activity },
-    { id: "settings", label: "Settings & Rules", icon: Settings },
+    { id: "logs", label: "Activity Log", icon: Activity },
+    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   return (
     <aside className="sidebar">
       <div className="brand">
         <div className="brand-icon">
-          <Mail size={20} />
+          <Mail size={17} />
         </div>
         <div>
-          <h1>Mail Automation</h1>
-          <span>All-in-One AI Console</span>
+          <h1>Mail Workspace</h1>
+          <span>Inbox & Drafts</span>
         </div>
       </div>
 
-      <button className="btn btn-primary" onClick={onOpenSimulate}>
-        <PlusCircle size={16} />
-        Simulate Incoming Email
+      <button className="compose-btn" onClick={onOpenSimulate}>
+        <Plus size={16} />
+        Test Incoming Email
       </button>
 
       <nav className="nav-list">
@@ -74,21 +74,21 @@ export function Sidebar({
 
       <div className="sidebar-footer">
         <div className="policy-box">
-          <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, marginBottom: 4 }}>
-            <ShieldCheck size={15} />
-            Manual Approval Gate
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+            <ShieldCheck size={14} />
+            <strong>Manual Review Active</strong>
           </div>
-          AI generates reply drafts for every message, and zero emails are sent without your approval.
+          Drafts wait for your approval before sending.
         </div>
         {overview && (
           <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "0 4px" }}>
             <div>
-              Active LLM: <strong style={{ color: "#fff" }}>{overview.active_ai_provider.toUpperCase()}</strong>
+              Draft Engine: <strong>{overview.active_ai_provider.toUpperCase()}</strong>
             </div>
             <div>
-              Gmail:{" "}
-              <strong style={{ color: overview.gmail_connected ? "#6ee7b7" : "#fcd34d" }}>
-                {overview.gmail_connected ? overview.gmail_account || "Connected" : "Simulation Mode"}
+              Account:{" "}
+              <strong>
+                {overview.gmail_connected ? overview.gmail_account || "Connected" : "Local Simulation"}
               </strong>
             </div>
           </div>

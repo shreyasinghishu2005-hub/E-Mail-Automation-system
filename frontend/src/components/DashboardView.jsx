@@ -1,26 +1,26 @@
 import React from "react";
-import { AlertTriangle, CheckCircle2, Clock, MailCheck, Send, Sparkles } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Inbox, Send } from "lucide-react";
 import { formatCategory, formatRelativeTime } from "../utils";
 
 export function DashboardView({ overview, logs, onNavigate }) {
   if (!overview) {
-    return <div className="card">Loading automation metrics...</div>;
+    return <div className="card">Loading mailbox overview...</div>;
   }
 
   const total = overview.total_emails || 1;
   const categories = [
-    { key: "business_sponsorship", color: "#f59e0b" },
-    { key: "hackers_unity", color: "#8b5cf6" },
-    { key: "personal", color: "#10b981" },
-    { key: "newsletter_noise", color: "#64748b" },
-    { key: "other", color: "#38bdf8" },
+    { key: "business_sponsorship", shade: "#1f2937" },
+    { key: "hackers_unity", shade: "#4b5563" },
+    { key: "personal", shade: "#6b7280" },
+    { key: "newsletter_noise", shade: "#9ca3af" },
+    { key: "other", shade: "#d1d5db" },
   ];
 
   const priorities = [
-    { key: "urgent", label: "Urgent", color: "#ef4444" },
-    { key: "high", label: "High", color: "#f97316" },
-    { key: "normal", label: "Normal", color: "#3b82f6" },
-    { key: "low", label: "Low", color: "#64748b" },
+    { key: "urgent", label: "Urgent", shade: "#b42318" },
+    { key: "high", label: "High", shade: "#374151" },
+    { key: "normal", label: "Normal", shade: "#1a73e8" },
+    { key: "low", label: "Low", shade: "#9ca3af" },
   ];
 
   return (
@@ -28,7 +28,7 @@ export function DashboardView({ overview, logs, onNavigate }) {
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-label">
-            Total Emails Processed <MailCheck size={15} />
+            Total Messages <Inbox size={15} />
           </div>
           <div className="kpi-value">{overview.total_emails}</div>
           <div className="kpi-sub">Avg classifier confidence: {overview.avg_confidence}%</div>
@@ -36,85 +36,43 @@ export function DashboardView({ overview, logs, onNavigate }) {
 
         <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => onNavigate("approvals")}>
           <div className="kpi-label">
-            Pending Manual Review <Sparkles size={15} color="#a5b4fc" />
+            Needs Review <CheckCircle2 size={15} />
           </div>
-          <div className="kpi-value" style={{ color: "#a5b4fc" }}>
+          <div className="kpi-value" style={{ color: "var(--accent)" }}>
             {overview.pending_approval_count}
           </div>
-          <div className="kpi-sub">Awaiting your approval before sending</div>
+          <div className="kpi-sub">Drafts waiting for approval</div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-label">
-            Urgent & High Priority <AlertTriangle size={15} color="#fca5a5" />
+            Urgent & High <AlertCircle size={15} />
           </div>
-          <div className="kpi-value" style={{ color: "#fdba74" }}>
-            {overview.urgent_or_high_count}
-          </div>
-          <div className="kpi-sub">Priority Manager escalations</div>
+          <div className="kpi-value">{overview.urgent_or_high_count}</div>
+          <div className="kpi-sub">Priority threads</div>
         </div>
 
         <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => onNavigate("followups")}>
           <div className="kpi-label">
-            Due Follow-ups <Clock size={15} color="#fcd34d" />
+            Due Follow-ups <Clock size={15} />
           </div>
-          <div className="kpi-value" style={{ color: "#fcd34d" }}>
-            {overview.due_followups_count}
-          </div>
-          <div className="kpi-sub">{overview.pending_followups_count} total scheduled</div>
+          <div className="kpi-value">{overview.due_followups_count}</div>
+          <div className="kpi-sub">{overview.pending_followups_count} scheduled</div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-label">
-            Approved & Sent <Send size={15} color="#6ee7b7" />
+            Sent Replies <Send size={15} />
           </div>
-          <div className="kpi-value" style={{ color: "#6ee7b7" }}>
-            {overview.sent_count}
-          </div>
+          <div className="kpi-value">{overview.sent_count}</div>
           <div className="kpi-sub">Approval rate: {overview.approval_rate}%</div>
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">Live 5-Stage Automation Architecture</h3>
-          <span className="badge cat-personal">
-            <CheckCircle2 size={12} /> Policy: Manual Approval Required
-          </span>
-        </div>
-        <div className="pipeline-steps">
-          <div className="pipeline-node">
-            <strong>1. Email Reader</strong>
-            <span>Gmail API sync & n8n webhook ingestion</span>
-            <span className="mono">{overview.total_emails} ingested</span>
-          </div>
-          <div className="pipeline-node">
-            <strong>2. Classifier & Priority</strong>
-            <span>Categorizes Personal, Hacker's Unity & Sponsorship</span>
-            <span className="mono">{overview.urgent_or_high_count} high/urgent</span>
-          </div>
-          <div className="pipeline-node">
-            <strong>3. AI Response Engine</strong>
-            <span>Drafts via {overview.active_ai_provider.toUpperCase()} + category personas</span>
-            <span className="mono">{overview.avg_confidence}% avg confidence</span>
-          </div>
-          <div className="pipeline-node" style={{ borderColor: "rgba(99,102,241,0.5)" }}>
-            <strong>4B. Manual Review Gate</strong>
-            <span>Human edits, regenerates, or approves drafts</span>
-            <span className="mono">{overview.pending_approval_count} awaiting review</span>
-          </div>
-          <div className="pipeline-node">
-            <strong>5. Sender & Follow-ups</strong>
-            <span>Sends via Gmail & tracks scheduled follow-ups</span>
-            <span className="mono">{overview.sent_count} sent / {overview.pending_followups_count} follow-ups</span>
-          </div>
         </div>
       </div>
 
       <div className="grid-2">
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">Emails by Purpose / Category</h3>
+            <h3 className="card-title">Inbox by Category</h3>
           </div>
           {categories.map((cat) => {
             const count = overview.by_category[cat.key] || 0;
@@ -128,7 +86,7 @@ export function DashboardView({ overview, logs, onNavigate }) {
                   </span>
                 </div>
                 <div className="bar-track">
-                  <div className="bar-fill" style={{ width: `${pct}%`, background: cat.color }} />
+                  <div className="bar-fill" style={{ width: `${pct}%`, background: cat.shade }} />
                 </div>
               </div>
             );
@@ -137,7 +95,7 @@ export function DashboardView({ overview, logs, onNavigate }) {
 
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">Priority Distribution</h3>
+            <h3 className="card-title">Priority Breakdown</h3>
           </div>
           {priorities.map((p) => {
             const count = overview.by_priority[p.key] || 0;
@@ -151,7 +109,7 @@ export function DashboardView({ overview, logs, onNavigate }) {
                   </span>
                 </div>
                 <div className="bar-track">
-                  <div className="bar-fill" style={{ width: `${pct}%`, background: p.color }} />
+                  <div className="bar-fill" style={{ width: `${pct}%`, background: p.shade }} />
                 </div>
               </div>
             );
@@ -161,9 +119,9 @@ export function DashboardView({ overview, logs, onNavigate }) {
 
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">Recent Automation Activity</h3>
+          <h3 className="card-title">Recent Mailbox Activity</h3>
           <button className="btn btn-sm" onClick={() => onNavigate("logs")}>
-            View Full Audit Trail
+            View All Activity
           </button>
         </div>
         {logs.length === 0 ? (
@@ -175,8 +133,8 @@ export function DashboardView({ overview, logs, onNavigate }) {
                 <tr>
                   <th>Time</th>
                   <th>Module</th>
-                  <th>Action</th>
-                  <th>Details</th>
+                  <th>Event</th>
+                  <th>Summary</th>
                 </tr>
               </thead>
               <tbody>
@@ -185,7 +143,7 @@ export function DashboardView({ overview, logs, onNavigate }) {
                     <td className="muted">{formatRelativeTime(log.created_at)}</td>
                     <td className="mono">{log.module}</td>
                     <td>
-                      <span className={`badge ${log.status === "error" ? "prio-urgent" : "cat-personal"}`}>
+                      <span className={`badge ${log.status === "error" ? "prio-urgent" : ""}`}>
                         {log.action}
                       </span>
                     </td>

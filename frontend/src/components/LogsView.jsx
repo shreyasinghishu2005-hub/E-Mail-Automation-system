@@ -33,7 +33,7 @@ export function LogsView({ showToast }) {
           <option value="email_reader">Email Reader</option>
           <option value="email_classifier">Email Classifier</option>
           <option value="priority_manager">Priority Manager</option>
-          <option value="ai_response_generator">AI Response Generator</option>
+          <option value="ai_response_generator">Reply Generator</option>
           <option value="email_sender">Email Sender</option>
           <option value="followup_manager">Follow-up Manager</option>
           <option value="n8n_webhook">n8n Webhook</option>
@@ -52,11 +52,13 @@ export function LogsView({ showToast }) {
         </button>
       </div>
 
-      <div className="card">
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
         {loading ? (
-          <div>Loading execution logs...</div>
+          <div style={{ padding: 18 }}>Loading activity logs...</div>
         ) : logs.length === 0 ? (
-          <div className="muted">No logs match the current filter.</div>
+          <div className="muted" style={{ padding: 18 }}>
+            No logs match the current filter.
+          </div>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -76,7 +78,7 @@ export function LogsView({ showToast }) {
                     <td className="mono">{log.module}</td>
                     <td className="mono">{log.action}</td>
                     <td>
-                      <span className={`badge ${log.status === "error" ? "prio-urgent" : "cat-personal"}`}>
+                      <span className={`badge ${log.status === "error" ? "prio-urgent" : "badge-ok"}`}>
                         {log.status}
                       </span>
                     </td>

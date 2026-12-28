@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { RefreshCw, Search, Sparkles } from "lucide-react";
+import { FileEdit, RefreshCw, Search } from "lucide-react";
 import { api } from "../api";
-import { formatCategory, formatRelativeTime } from "../utils";
+import { formatCategory, formatRelativeTime, getInitials } from "../utils";
 
 export function InboxView({ activeProvider, onActionDone, showToast, onOpenApprovals }) {
   const [emails, setEmails] = useState([]);
@@ -38,7 +38,7 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
       setSelectedEmail(updated);
       await loadEmails();
       onActionDone();
-      showToast("Email triage updated.");
+      showToast("Message triage updated.");
     } catch (err) {
       showToast(err.message, true);
     }
@@ -49,7 +49,7 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
       await api.generateDraftForEmail(emailId, activeProvider);
       await loadEmails();
       onActionDone();
-      showToast("AI draft generated and added to Approval Queue.");
+      showToast("Reply draft added to Approval Queue.");
       onOpenApprovals();
     } catch (err) {
       showToast(err.message, true);
@@ -64,7 +64,7 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
           <input
             className="input"
             style={{ width: "100%" }}
-            placeholder="Search sender, subject, or content..."
+            placeholder="Search mail by sender, subject, or body..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && loadEmails()}
@@ -98,22 +98,24 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
         </button>
       </div>
 
-      <div className="card">
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
         {loading ? (
-          <div>Loading emails...</div>
+          <div style={{ padding: 18 }}>Loading mail...</div>
         ) : emails.length === 0 ? (
-          <div className="muted">No matching emails found.</div>
+          <div className="muted" style={{ padding: 18 }}>
+            No messages match this filter.
+          </div>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Sender</th>
-                  <th>Subject & Summary</th>
+                  <th>From</th>
+                  <th>Subject</th>
                   <th>Category</th>
                   <th>Priority</th>
                   <th>Status</th>
-                  <th>Received</th>
+                  <th>Date</th>
                 </tr>
               </thead>
               <tbody>
@@ -122,24 +124,33 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
                     key={em.id}
                     style={{
                       cursor: "pointer",
-                      background: selectedEmail?.id === em.id ? "rgba(99,102,241,0.12)" : "transparent",
+                      background: selectedEmail?.id === em.id ? "var(--bg-active)" : "transparent",
                     }}
                     onClick={() => setSelectedEmail(em)}
                   >
                     <td>
-                      <div style={{ fontWeight: 600 }}>{em.sender_name || em.sender_email}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {em.sender_email}
+                      <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                        <span className="avatar avatar-sm">
+                          {getInitials(em.sender_name, em.sender_email)}
+                        </span>
+                        <div>
+                          <div style={{ fontWeight: 600, color: "var(--text-strong)" }}>
+                            {em.sender_name || em.sender_email}
+                          </div>
+                          <div className="muted" style={{ fontSize: 12 }}>
+                            {em.sender_email}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{em.subject}</div>
+                      <div style={{ fontWeight: 600, color: "var(--text-strong)" }}>{em.subject}</div>
                       <div className="muted" style={{ fontSize: 12 }}>
                         {em.ai_summary || em.snippet}
                       </div>
                     </td>
                     <td>
-                      <span className={`badge cat-${em.category}`}>{formatCategory(em.category)}</span>
+                      <span className="badge">{formatCategory(em.category)}</span>
                     </td>
                     <td>
                       <span className={`badge prio-${em.priority}`}>{em.priority.toUpperCase()}</span>
@@ -155,15 +166,17 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
       </div>
 
       {selectedEmail && (
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div className="card-header" style={{ marginBottom: 0 }}>
+        <div className="mail-thread-card">
+          <div className="mail-thread-header" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <h3 className="card-title">{selectedEmail.subject}</h3>
-              <div className="muted" style={{ fontSize: 12 }}>
-                From {selectedEmail.sender_name} &lt;{selectedEmail.sender_email}&gt; • Source: {selectedEmail.source}
+              <h3 style={{ margin: 0, fontSize: 16.5, color: "var(--text-strong)" }}>
+                {selectedEmail.subject}
+              </h3>
+              <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                From {selectedEmail.sender_name} &lt;{selectedEmail.sender_email}&gt; • {selectedEmail.source}
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <select
                 className="select"
                 value={selectedEmail.category}
@@ -186,12 +199,14 @@ export function InboxView({ activeProvider, onActionDone, showToast, onOpenAppro
                 <option value="low">Low</option>
               </select>
               <button className="btn btn-primary btn-sm" onClick={() => handleGenerateDraft(selectedEmail.id)}>
-                <Sparkles size={14} /> Generate AI Draft
+                <FileEdit size={14} /> Draft Reply
               </button>
             </div>
           </div>
 
-          <div className="email-original-box">{selectedEmail.body_text}</div>
+          <div className="mail-body-paper" style={{ borderBottom: "none" }}>
+            {selectedEmail.body_text}
+          </div>
         </div>
       )}
     </>

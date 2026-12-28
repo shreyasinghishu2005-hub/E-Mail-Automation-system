@@ -54,7 +54,7 @@ export function SettingsView({ onUpdated, showToast }) {
       });
       await load();
       onUpdated();
-      showToast("AI & automation settings saved.");
+      showToast("Settings saved.");
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -74,7 +74,7 @@ export function SettingsView({ onUpdated, showToast }) {
   const handleSyncGmail = async () => {
     try {
       const res = await api.syncGmail();
-      showToast(`Synced ${res.new_emails} new email(s) from Gmail (${res.skipped_duplicates} already ingested).`);
+      showToast(`Synced ${res.new_emails} new message(s) (${res.skipped_duplicates} skipped).`);
       onUpdated();
     } catch (err) {
       showToast(err.message, true);
@@ -101,7 +101,7 @@ export function SettingsView({ onUpdated, showToast }) {
       setRuleKeywords("");
       setRuleInstruction("");
       await load();
-      showToast("Automation rule created.");
+      showToast("Rule added.");
     } catch (err) {
       showToast(err.message, true);
     }
@@ -113,15 +113,15 @@ export function SettingsView({ onUpdated, showToast }) {
     <>
       <div className="grid-2">
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <h3 className="card-title">AI Engine Configuration (Gemini & OpenAI)</h3>
+          <h3 className="card-title">Drafting Engine (Gemini & OpenAI)</h3>
           <div className="form-field">
-            <label>Default AI Provider</label>
+            <label>Default Provider</label>
             <select className="select" value={provider} onChange={(e) => setProvider(e.target.value)}>
               <option value="gemini">
-                Google Gemini ({cfg.providers_configured.gemini ? "API Key Configured" : "Key Missing in .env"})
+                Google Gemini ({cfg.providers_configured.gemini ? "Configured" : "Key Missing in .env"})
               </option>
               <option value="openai">
-                OpenAI ({cfg.providers_configured.openai ? "API Key Configured" : "Key Missing in .env"})
+                OpenAI ({cfg.providers_configured.openai ? "Configured" : "Key Missing in .env"})
               </option>
             </select>
           </div>
@@ -139,32 +139,32 @@ export function SettingsView({ onUpdated, showToast }) {
             <label>VIP Senders / Domains (comma-separated)</label>
             <input className="input" value={vipText} onChange={(e) => setVipText(e.target.value)} />
           </div>
-          <div style={{ fontSize: 12, color: "#6ee7b7" }}>
-            Automation Policy: <strong>AI Drafts + Manual Approval for All Emails</strong> (no unapproved sends).
+          <div className="muted" style={{ fontSize: 12.5 }}>
+            Approval Policy: <strong>Drafts + Manual Approval Required</strong>
           </div>
         </div>
 
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <h3 className="card-title">Gmail OAuth2 & n8n Integration</h3>
+          <h3 className="card-title">Gmail Account & Webhooks</h3>
           {gmail && (
             <>
               <div style={{ fontSize: 13 }}>
                 Status:{" "}
-                <span className={`badge ${gmail.connected ? "cat-personal" : "cat-business_sponsorship"}`}>
-                  {gmail.connected ? `Connected: ${gmail.account_email}` : "Not Connected (Simulation Ready)"}
+                <span className={`badge ${gmail.connected ? "badge-ok" : ""}`}>
+                  {gmail.connected ? `Connected: ${gmail.account_email}` : "Not Connected (Simulation Mode)"}
                 </span>
               </div>
-              <div className="muted" style={{ fontSize: 12 }}>
-                OAuth Client Configured: <strong>{gmail.oauth_configured ? "Yes" : "No (Add GMAIL_CLIENT_ID & SECRET in .env)"}</strong>
+              <div className="muted" style={{ fontSize: 12.5 }}>
+                OAuth Client: <strong>{gmail.oauth_configured ? "Configured" : "Add GMAIL_CLIENT_ID & SECRET in .env"}</strong>
                 <br />
                 Redirect URI: <span className="mono">{gmail.redirect_uri}</span>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button className="btn btn-primary btn-sm" onClick={handleConnectGmail}>
-                  <Link2 size={14} /> Connect Gmail OAuth
+                  <Link2 size={14} /> Connect Gmail
                 </button>
                 <button className="btn btn-sm" onClick={handleSyncGmail} disabled={!gmail.connected}>
-                  <RefreshCw size={14} /> Sync Inbox Now
+                  <RefreshCw size={14} /> Sync Inbox
                 </button>
                 {gmail.connected && (
                   <button
@@ -183,8 +183,8 @@ export function SettingsView({ onUpdated, showToast }) {
             </>
           )}
 
-          <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, fontSize: 12 }}>
-            <strong>n8n Webhook Endpoints</strong>
+          <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, fontSize: 12.5 }}>
+            <strong>n8n Endpoints</strong>
             <div className="mono muted" style={{ marginTop: 4 }}>
               POST /api/n8n/process-email (Header: X-N8N-Secret)
               <br />
@@ -198,9 +198,9 @@ export function SettingsView({ onUpdated, showToast }) {
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div className="card-header" style={{ marginBottom: 0 }}>
-          <h3 className="card-title">Category Reply Personas</h3>
+          <h3 className="card-title">Reply Tone by Category</h3>
           <button className="btn btn-primary btn-sm" onClick={handleSaveSettings} disabled={saving}>
-            <Save size={14} /> {saving ? "Saving..." : "Save All Settings"}
+            <Save size={14} /> {saving ? "Saving..." : "Save Settings"}
           </button>
         </div>
         <div className="grid-2">
@@ -219,7 +219,7 @@ export function SettingsView({ onUpdated, showToast }) {
       </div>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <h3 className="card-title">Priority & Drafting Rules</h3>
+        <h3 className="card-title">Priority & Routing Rules</h3>
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -228,7 +228,7 @@ export function SettingsView({ onUpdated, showToast }) {
                 <th>Category</th>
                 <th>Keywords</th>
                 <th>Priority</th>
-                <th>Guidance</th>
+                <th>Instruction</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -237,7 +237,7 @@ export function SettingsView({ onUpdated, showToast }) {
                 <tr key={r.id}>
                   <td style={{ fontWeight: 600 }}>{r.name}</td>
                   <td>
-                    <span className={`badge cat-${r.category}`}>{formatCategory(r.category)}</span>
+                    <span className="badge">{formatCategory(r.category)}</span>
                   </td>
                   <td className="mono">{(r.match_subject_keywords || []).join(", ")}</td>
                   <td>{r.target_priority || "-"}</td>
@@ -271,11 +271,11 @@ export function SettingsView({ onUpdated, showToast }) {
         </div>
 
         <form onSubmit={handleCreateRule} style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-          <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 10 }}>Add New Automation Rule</div>
+          <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 10 }}>Add Rule</div>
           <div className="grid-2" style={{ marginBottom: 10 }}>
             <input
               className="input"
-              placeholder="Rule name (e.g., VIP Sponsors)"
+              placeholder="Rule name"
               value={ruleName}
               onChange={(e) => setRuleName(e.target.value)}
               required
@@ -312,7 +312,7 @@ export function SettingsView({ onUpdated, showToast }) {
             <input
               className="input"
               style={{ flex: 1 }}
-              placeholder="Custom AI drafting instruction for this rule..."
+              placeholder="Reply guidance for this rule..."
               value={ruleInstruction}
               onChange={(e) => setRuleInstruction(e.target.value)}
             />

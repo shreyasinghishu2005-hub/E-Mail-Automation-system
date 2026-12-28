@@ -11,16 +11,16 @@ import { Sidebar } from "./components/Sidebar";
 import { SimulateEmailModal } from "./components/SimulateEmailModal";
 
 const TAB_TITLES = {
-  overview: ["Overview & Analytics", "End-to-end metrics across Personal, Hacker's Unity & Sponsorship mail"],
-  approvals: ["Manual Approval Queue", "Review, edit, regenerate, and approve every AI reply before sending"],
-  inbox: ["Inbox & Triage Explorer", "Inspect incoming emails, AI classification confidence, and overrides"],
-  followups: ["Follow-up Manager", "Track due reminders and generate AI check-in nudges"],
-  logs: ["Execution & Audit Logs", "Step-by-step trace of Email Reader, Classifier, AI Engine, and Sender"],
-  settings: ["Settings, Personas & Rules", "Switch between Gemini & OpenAI, manage rules, and connect Gmail OAuth2"],
+  overview: ["Mailbox Overview", "Summary of Personal, Hacker's Unity, and Business & Sponsorship mail"],
+  approvals: ["Approval Queue", "Review, edit, and approve reply drafts before sending"],
+  inbox: ["All Mail", "Browse categorized messages and manage triage"],
+  followups: ["Follow-ups", "Scheduled follow-up reminders and draft nudges"],
+  logs: ["Activity Log", "Audit trail of email processing and approvals"],
+  settings: ["Settings", "Configure Gemini/OpenAI, category tones, rules, and Gmail OAuth"],
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("approvals");
   const [overview, setOverview] = useState(null);
   const [recentLogs, setRecentLogs] = useState([]);
   const [showSimulate, setShowSimulate] = useState(false);
@@ -45,7 +45,7 @@ export default function App() {
     refreshOverview();
     const params = new URLSearchParams(window.location.search);
     if (params.get("gmail_connected") === "true") {
-      showToast("Gmail OAuth connected successfully!");
+      showToast("Gmail connected successfully.");
       window.history.replaceState({}, "", window.location.pathname);
     } else if (params.get("gmail_error")) {
       showToast(`Gmail OAuth error: ${params.get("gmail_error")}`, true);
@@ -53,7 +53,7 @@ export default function App() {
     }
   }, [refreshOverview, showToast]);
 
-  const [title, subtitle] = TAB_TITLES[activeTab] || TAB_TITLES.overview;
+  const [title, subtitle] = TAB_TITLES[activeTab] || TAB_TITLES.approvals;
   const activeProvider = overview?.active_ai_provider || "gemini";
 
   return (
@@ -80,7 +80,7 @@ export default function App() {
                 onClick={async () => {
                   try {
                     const res = await api.syncGmail();
-                    showToast(`Synced ${res.new_emails} new Gmail email(s).`);
+                    showToast(`Synced ${res.new_emails} new message(s).`);
                     refreshOverview();
                   } catch (err) {
                     showToast(err.message, true);
@@ -91,7 +91,7 @@ export default function App() {
               </button>
             )}
             <button className="btn btn-sm" onClick={refreshOverview}>
-              <RefreshCw size={14} /> Refresh Metrics
+              <RefreshCw size={14} /> Refresh
             </button>
           </div>
         </header>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, Clock, Plus, Sparkles, X } from "lucide-react";
+import { Check, Clock, FileEdit, Plus, X } from "lucide-react";
 import { api } from "../api";
 import { formatCategory, formatRelativeTime } from "../utils";
 
@@ -68,11 +68,11 @@ export function FollowupsView({ activeProvider, onActionDone, showToast }) {
   return (
     <>
       <div className="filters-bar" style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 6 }}>
           {["pending", "completed", "dismissed", "all"].map((st) => (
             <button
               key={st}
-              className={`btn btn-sm ${filter === st ? "btn-primary" : ""}`}
+              className={`btn btn-sm ${filter === st ? "btn-ink" : ""}`}
               onClick={() => setFilter(st)}
             >
               {st.charAt(0).toUpperCase() + st.slice(1)}
@@ -120,10 +120,10 @@ export function FollowupsView({ activeProvider, onActionDone, showToast }) {
             />
           </div>
           <div className="form-field">
-            <label>Reason / Context</label>
+            <label>Context Note</label>
             <input
               className="input"
-              placeholder="Optional notes for AI follow-up draft"
+              placeholder="Optional notes for reminder draft"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
@@ -144,49 +144,43 @@ export function FollowupsView({ activeProvider, onActionDone, showToast }) {
       ) : items.length === 0 ? (
         <div className="card muted">No follow-ups in this view.</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {items.map((fu) => {
             const isOverdue = fu.status === "pending" && new Date(fu.due_at).getTime() <= Date.now();
             return (
               <div key={fu.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
                   <div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
                       <span className={`badge ${isOverdue ? "prio-urgent" : "prio-normal"}`}>
                         <Clock size={12} /> {isOverdue ? `Overdue (${formatRelativeTime(fu.due_at)})` : `Due ${formatRelativeTime(fu.due_at)}`}
                       </span>
-                      {fu.email && (
-                        <span className={`badge cat-${fu.email.category}`}>
-                          {formatCategory(fu.email.category)}
-                        </span>
-                      )}
-                      <span className="mono" style={{ fontSize: 12, color: "var(--text-dim)" }}>
-                        {fu.status}
-                      </span>
+                      {fu.email && <span className="badge">{formatCategory(fu.email.category)}</span>}
+                      <span className="mono muted">{fu.status}</span>
                     </div>
-                    <strong style={{ fontSize: 15 }}>{fu.title}</strong>
+                    <strong style={{ fontSize: 14.5, color: "var(--text-strong)" }}>{fu.title}</strong>
                     {fu.email && (
-                      <div className="muted" style={{ fontSize: 12 }}>
+                      <div className="muted" style={{ fontSize: 12.5 }}>
                         Thread: {fu.email.subject} ({fu.email.sender_email})
                       </div>
                     )}
                     {fu.reason && (
-                      <div style={{ fontSize: 13, color: "#cbd5e1", marginTop: 4 }}>{fu.reason}</div>
+                      <div style={{ fontSize: 13, color: "var(--text)", marginTop: 4 }}>{fu.reason}</div>
                     )}
                   </div>
 
                   {fu.status === "pending" && (
-                    <div style={{ display: "flex", gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: 6, alignItems: "flex-start", flexWrap: "wrap" }}>
                       <button
                         className="btn btn-sm"
                         onClick={() =>
                           runAction(
                             () => api.generateFollowupDraft(fu.id, activeProvider),
-                            "Generated AI follow-up nudge."
+                            "Generated follow-up reminder draft."
                           )
                         }
                       >
-                        <Sparkles size={13} /> Draft Nudge
+                        <FileEdit size={13} /> Draft Nudge
                       </button>
                       <button
                         className="btn btn-sm"
@@ -195,7 +189,7 @@ export function FollowupsView({ activeProvider, onActionDone, showToast }) {
                         Snooze +24h
                       </button>
                       <button
-                        className="btn btn-success btn-sm"
+                        className="btn btn-primary btn-sm"
                         onClick={() => runAction(() => api.completeFollowup(fu.id), "Follow-up completed.")}
                       >
                         <Check size={13} /> Done

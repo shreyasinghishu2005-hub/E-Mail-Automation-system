@@ -44,13 +44,13 @@ export function SimulateEmailModal({ activeProvider, onClose, onCreated, showToa
     <div className="modal-backdrop" onClick={onClose}>
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h3 style={{ margin: 0 }}>Simulate Incoming Email Pipeline</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>Test Incoming Email</h3>
           <button type="button" className="btn btn-sm" onClick={onClose}>
             <X size={14} />
           </button>
         </div>
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Runs Step 1 (Ingest) → Step 2 (Classify & Priority) → Step 3 (AI Draft) → Step 4B (Manual Approval Queue).
+          Simulates receiving a message, classifying its priority, and staging a reply draft for review.
         </p>
 
         <div className="grid-2">
@@ -78,7 +78,7 @@ export function SimulateEmailModal({ activeProvider, onClose, onCreated, showToa
           </div>
 
           <div className="form-field">
-            <label>AI Draft Engine</label>
+            <label>Draft Engine</label>
             <select className="select" value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
               <option value="gemini">Google Gemini</option>
               <option value="openai">OpenAI</option>
@@ -126,7 +126,7 @@ export function SimulateEmailModal({ activeProvider, onClose, onCreated, showToa
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            <Send size={14} /> {busy ? "Processing..." : "Run Pipeline"}
+            <Send size={14} /> {busy ? "Processing..." : "Process Email"}
           </button>
         </div>
       </form>

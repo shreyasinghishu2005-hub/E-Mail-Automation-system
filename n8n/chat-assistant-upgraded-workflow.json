@@ -1,0 +1,221 @@
+{
+  "name": "Mail Automation — Upgraded AI Chat Assistant (Gemini + Approval Tools)",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "chat-trigger-up-01",
+      "name": "When chat message received",
+      "webhookId": "fd4b6799-6bce-4776-8473-e1e17f9ad9c2"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the Mail Automation Assistant covering Personal, Hacker's Unity, and Business/Sponsorship emails.\n\nCRITICAL SAFETY POLICY:\n- Never send any email or approve any draft automatically without explicit human confirmation in this chat.\n- Always call 'Get Pending Approvals' first when asked about pending emails or drafts.\n- Show the draft_id, recipient, subject, and proposed reply text to the user and ask for confirmation before calling 'Approve & Send Draft' or 'Send a message in Gmail'."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        240,
+        0
+      ],
+      "id": "ai-agent-up-02",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        40,
+        220
+      ],
+      "id": "gemini-chat-up-03",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        200,
+        220
+      ],
+      "id": "memory-up-04",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Fetch all AI-generated email reply drafts currently waiting in the manual approval queue.",
+        "method": "GET",
+        "url": "={{ ($env.MAIL_API_BASE_URL || 'http://host.docker.internal:8000') + '/api/n8n/pending-approvals' }}",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "X-N8N-Secret",
+              "valueProvider": "fieldValue",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'change-me-in-production' }}"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        360,
+        220
+      ],
+      "id": "tool-get-pending-05",
+      "name": "Get Pending Approvals"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Approve and send a specific pending draft by draft_id ONLY after the user explicitly confirmed in chat.",
+        "method": "POST",
+        "url": "={{ ($env.MAIL_API_BASE_URL || 'http://host.docker.internal:8000') + '/api/n8n/drafts/{draft_id}/approve' }}",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "X-N8N-Secret",
+              "valueProvider": "fieldValue",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'change-me-in-production' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ reviewed_by: 'n8n Chat Owner', save_draft_only: false }) }}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "draft_id",
+              "description": "Numeric ID of the draft approved by the user",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        220
+      ],
+      "id": "tool-approve-draft-06",
+      "name": "Approve & Send Draft"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $fromAI('To', 'Recipient email address', 'string') }}",
+        "subject": "={{ $fromAI('Subject', 'Email subject line', 'string') }}",
+        "message": "={{ $fromAI('Message', 'Email body after explicit user confirmation', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        220
+      ],
+      "id": "gmail-tool-up-07",
+      "name": "Send a message in Gmail",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Approvals": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve & Send Draft": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

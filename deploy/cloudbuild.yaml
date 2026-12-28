@@ -1,0 +1,55 @@
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mail-automation-backend:$SHORT_SHA"
+      - "./backend"
+
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "--build-arg"
+      - "VITE_API_BASE_URL=${_BACKEND_PUBLIC_URL}/api"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mail-automation-frontend:$SHORT_SHA"
+      - "./frontend"
+
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mail-automation-backend:$SHORT_SHA"
+
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mail-automation-frontend:$SHORT_SHA"
+
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - "run"
+      - "deploy"
+      - "mail-automation-backend"
+      - "--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mail-automation-backend:$SHORT_SHA"
+      - "--region=${_REGION}"
+      - "--platform=managed"
+      - "--allow-unauthenticated"
+      - "--add-cloudsql-instances=${_CLOUDSQL_CONNECTION}"
+
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - "run"
+      - "deploy"
+      - "mail-automation-frontend"
+      - "--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mail-automation-frontend:$SHORT_SHA"
+      - "--region=${_REGION}"
+      - "--platform=managed"
+      - "--allow-unauthenticated"
+
+substitutions:
+  _REGION: "asia-south1"
+  _REPO: "mail-automation"
+  _CLOUDSQL_CONNECTION: "PROJECT_ID:asia-south1:mail-automation-pg"
+  _BACKEND_PUBLIC_URL: "https://mail-automation-backend-HASH.a.run.app"

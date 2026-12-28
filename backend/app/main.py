@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
@@ -56,6 +59,18 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["Health"])
     def healthcheck():
         return {"status": "ok", "app": cfg.app_name, "automation_level": cfg.automation_level}
+
+    frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+    assets_dir = frontend_dist / "assets"
+    index_html = frontend_dist / "index.html"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.get("/", include_in_schema=False)
+    def serve_frontend_root():
+        if index_html.is_file():
+            return FileResponse(str(index_html))
+        return {"status": "ok", "app": cfg.app_name, "docs": "/docs"}
 
     return app
 
